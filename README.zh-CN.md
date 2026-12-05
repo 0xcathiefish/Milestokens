@@ -11,6 +11,7 @@
 ![platform: Linux](https://img.shields.io/badge/platform-Linux-FCC624?logo=linux&logoColor=black)
 ![runtime: git only](https://img.shields.io/badge/runtime-git%20only-F05032?logo=git&logoColor=white)
 [![prices: LiteLLM](https://img.shields.io/badge/prices-LiteLLM-6f42c1)](https://github.com/BerriAI/litellm)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 <img src="assets/sample/stats.svg" alt="总量卡片：蒸汽机器人、累计 token 和等价 API 价值">
 <img src="assets/sample/daily.svg" alt="每日用量图：最近 60 个 UTC 日的像素方块">
@@ -113,3 +114,7 @@ tests/
 ## 致谢
 
 日志解析规则参考了 [ccusage](https://github.com/ccusage/ccusage)（MIT 许可），价格数据来自 [LiteLLM](https://github.com/BerriAI/litellm)。
+
+## 许可证
+
+[Apache License 2.0](LICENSE)

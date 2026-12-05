@@ -3,6 +3,7 @@ name = "milestokens"
 version = "1.0.0"
 edition = "2024"
 rust-version = "1.88"
+license = "Apache-2.0"
 
 [dependencies]
 anyhow = "1.0.105"

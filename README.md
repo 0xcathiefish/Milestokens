@@ -11,6 +11,7 @@
 ![platform: Linux](https://img.shields.io/badge/platform-Linux-FCC624?logo=linux&logoColor=black)
 ![runtime: git only](https://img.shields.io/badge/runtime-git%20only-F05032?logo=git&logoColor=white)
 [![prices: LiteLLM](https://img.shields.io/badge/prices-LiteLLM-6f42c1)](https://github.com/BerriAI/litellm)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 <img src="assets/sample/stats.svg" alt="Totals card: a steam robot, all-time tokens and their API-price value">
 <img src="assets/sample/daily.svg" alt="Daily card: pixel blocks for the last 60 UTC days">
@@ -113,3 +114,7 @@ tests/
 ## Acknowledgements
 
 The log parsing rules follow [ccusage](https://github.com/ccusage/ccusage) (MIT). Prices come from [LiteLLM](https://github.com/BerriAI/litellm).
+
+## License
+
+[Apache License 2.0](LICENSE)
