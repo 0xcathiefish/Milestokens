@@ -1,0 +1,61 @@
+# milestokens: draws the usage cards from every device's ledger.
+#
+# Copy this file to .github/workflows/milestokens.yml in the repository that MILESTOKENS_TARGET_REPO
+# names (print it with `milestokens workflow`). Devices push only their own ledger to
+# milestokens/data/ with `milestokens report`; this workflow then redraws milestokens/stats.svg and
+# milestokens/daily.svg. It also runs once a day just after 00:00 UTC, so the daily card moves on
+# when nobody reports. Its own commits use GITHUB_TOKEN, which starts no new run.
+name: milestokens
+
+on:
+  push:
+    paths:
+      - "milestokens/data/**"
+  schedule:
+    - cron: "7 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: milestokens
+  cancel-in-progress: false
+
+jobs:
+  cards:
+    runs-on: ubuntu-latest
+    env:
+      MILESTOKENS_RELEASE: https://github.com/0xcathiefish/Milestokens/releases/latest/download
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download milestokens and check its sha256
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -O "$MILESTOKENS_RELEASE/milestokens-linux-x86_64" \
+            -O "$MILESTOKENS_RELEASE/milestokens-linux-x86_64.sha256"
+          sha256sum -c milestokens-linux-x86_64.sha256
+          install -Dm755 milestokens-linux-x86_64 "$RUNNER_TEMP/milestokens/bin/milestokens"
+
+      - name: Draw and push the cards
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="$GITHUB_REF_NAME"
+          for try in 1 2 3 4 5; do
+            git fetch --quiet --depth 1 origin "$branch"
+            git reset --quiet --hard FETCH_HEAD
+            "$RUNNER_TEMP/milestokens/bin/milestokens" render --data milestokens/data --out milestokens
+            git add milestokens/stats.svg milestokens/daily.svg
+            if git diff --cached --quiet; then
+              echo "cards unchanged"
+              exit 0
+            fi
+            git commit --quiet -m "milestokens: cards $(date -u +%F)"
+            if git push --quiet origin "HEAD:refs/heads/$branch"; then
+              exit 0
+            fi
+            echo "a device pushed meanwhile; drawing again (try $try)"
+          done
+          exit 1
