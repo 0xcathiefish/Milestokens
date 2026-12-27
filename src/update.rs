@@ -18,12 +18,13 @@ use jiff::civil::Date;
 
 use crate::checkout::{Checkout, CheckoutError, DIR, Pushed};
 use crate::claude::{ClaudeCode, ClaudeError};
+use crate::codex::{Codex, CodexError};
 use crate::daily_card::{DailyCard, DailyCardError};
 use crate::ledger::{Ledger, LedgerError, Ledgers, Merge, Totals};
 use crate::pricing::{PriceCache, PricingError, Refresh, download};
 use crate::report::DailyReport;
 use crate::stats_card::StatsCard;
-use crate::structs::Daily;
+use crate::structs::{Daily, Record};
 
 /// Days on the daily card, today included.
 pub const DAILY_WINDOW: usize = 60;
@@ -37,7 +38,9 @@ pub const WORKFLOW: &str = include_str!("../assets/workflow/milestokens.yml");
 #[derive(Debug, thiserror::Error)]
 pub enum UpdateError {
     #[error(transparent)]
-    Logs(#[from] ClaudeError),
+    Claude(#[from] ClaudeError),
+    #[error(transparent)]
+    Codex(#[from] CodexError),
     #[error("no cache directory for prices (set XDG_CACHE_HOME or HOME)")]
     NoCacheDir,
     #[error("no price table downloaded or cached; nothing was changed")]
@@ -97,11 +100,20 @@ pub struct Rendered {
     pub ledgers: usize,
 }
 
-/// Reads this machine's logs and prices each request with the current price table.
-pub fn scan(today: Date) -> Result<Scan, UpdateError> {
+/// Every request in this machine's logs: Claude Code, then Codex.
+pub fn local_records() -> Result<Vec<Record>, UpdateError> {
     let claude = ClaudeCode::discover();
     tracing::debug!(roots = ?claude.roots(), "claude code roots");
-    let records = claude.load()?.records;
+    let mut records = claude.load()?.records;
+    let codex = Codex::discover();
+    tracing::debug!(roots = ?codex.roots(), "codex roots");
+    records.extend(codex.load()?.records);
+    Ok(records)
+}
+
+/// Reads this machine's logs and prices each request with the current price table.
+pub fn scan(today: Date) -> Result<Scan, UpdateError> {
+    let records = local_records()?;
 
     let cache = PriceCache::discover().ok_or(UpdateError::NoCacheDir)?;
     let prices = cache

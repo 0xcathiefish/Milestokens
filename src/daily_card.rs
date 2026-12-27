@@ -272,7 +272,7 @@ impl DailyCard {
         };
         format!(
             "<title>Daily tokens, {} to {}{}: {}</title><desc>One column per day, stacked bottom to top: \
-             Claude Code, Codex, Gemini. One block is {unit_text} tokens; a day with any usage shows at least one block; \
+             Claude Code, Codex, Gemini. One block is {unit_text} tokens; a tool with any usage that day shows at least one block; \
              today ({}) is still counting. \
              Per day: {}.</desc>",
             first,
@@ -348,7 +348,9 @@ fn axis_labels(values: &[f64]) -> Vec<String> {
 }
 
 /// Rounds the day's total to whole blocks, then gives blocks to tools by largest remainder.
-/// A day with any usage gets at least one block, so it never reads as a day off.
+/// A tool with any usage that day gets at least one block, so it never reads as unused: the
+/// block comes from the tool with the most blocks when it has two or more, so the column keeps
+/// the day's height, and is added on top otherwise.
 fn split_blocks(values: [u64; 3], unit: f64) -> [u64; 3] {
     let sum: u64 = values.iter().sum();
     let total = ((sum as f64 / unit).round_ties_even() as u64).max(u64::from(sum > 0));
@@ -362,6 +364,16 @@ fn split_blocks(values: [u64; 3], unit: f64) -> [u64; 3] {
     });
     for &i in order.iter().take(left as usize) {
         rows[i] += 1;
+    }
+    for i in 0..rows.len() {
+        if values[i] == 0 || rows[i] > 0 {
+            continue;
+        }
+        let most = (0..rows.len()).fold(0, |m, j| if rows[j] > rows[m] { j } else { m });
+        if rows[most] >= 2 {
+            rows[most] -= 1;
+        }
+        rows[i] = 1;
     }
     rows
 }
@@ -450,12 +462,17 @@ mod tests {
     fn largest_remainder_keeps_stack_order_on_ties() {
         // 1.5 + 1.5 + 0 = 3 blocks; equal remainders: the earlier tool gets the extra block.
         assert_eq!(split_blocks([15, 15, 0], 10.0), [2, 1, 0]);
-        // the day's total decides the height: 0.4 + 0.4 + 0.4 = 1.2 -> 1 block
-        assert_eq!(split_blocks([4, 4, 4], 10.0), [1, 0, 0]);
         // halves round to even: 2.5 -> 2
         assert_eq!(split_blocks([25, 0, 0], 10.0), [2, 0, 0]);
-        // under half a block still shows one, given to the larger tool
-        assert_eq!(split_blocks([1, 3, 0], 10.0), [0, 1, 0]);
         assert_eq!(split_blocks([0, 0, 0], 10.0), [0, 0, 0]);
+    }
+
+    #[test]
+    fn every_tool_used_that_day_shows_a_block() {
+        // a sliver beside a tall stack takes its block from the stack: the height stays 18
+        assert_eq!(split_blocks([181, 1, 0], 10.0), [17, 1, 0]);
+        // three slivers: one block each, on top of the single block of the day
+        assert_eq!(split_blocks([4, 4, 4], 10.0), [1, 1, 1]);
+        assert_eq!(split_blocks([1, 3, 0], 10.0), [1, 1, 0]);
     }
 }

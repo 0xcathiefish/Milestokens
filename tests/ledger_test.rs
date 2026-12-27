@@ -150,3 +150,25 @@ fn every_device_adds_up() {
     assert_eq!((t.tokens.input, t.requests, t.usd), (18, 4, 3.0));
     assert_eq!(t.unpriced_tokens, 6);
 }
+
+#[test]
+fn sources_merge_on_their_own_so_pruned_claude_logs_keep_their_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut l = Ledger::open(dir.path().join("a.jsonl")).unwrap();
+    l.merge(&daily(&[("2026-11-01", "opus", 100, Some(1.0))]), OLD);
+    // Claude's logs for the day were pruned to 60; Codex shows up with 50 (110 > 100 in all).
+    let mut scan = daily(&[("2026-11-01", "opus", 60, Some(0.6))]);
+    let codex = daily(&[("2026-11-01", "gpt", 50, Some(0.5))]);
+    let codex = codex["2026-11-01"]["claude-code"].clone();
+    scan.get_mut("2026-11-01")
+        .unwrap()
+        .insert("codex".into(), codex);
+    let m = l.merge(&scan, NEW);
+    assert_eq!(m.updated, 1);
+    assert_eq!(
+        line(&l, "2026-11-01"),
+        (100, Some(1.0), "bbbbbbbbbbbb".into())
+    );
+    let day = l.days().next().unwrap();
+    assert_eq!(day.usage["codex"]["gpt"].tokens.input, 50);
+}

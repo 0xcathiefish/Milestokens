@@ -5,12 +5,17 @@
 //!   source -> model -> token counts, requests and USD. The USD is stored because long-context
 //!   tiers are judged per request and logs are pruned after about 30 days, so a day's value
 //!   cannot be recomputed from its totals later.
-//! * Merging a fresh scan, per day:
-//!   - a day the scan lacks keeps its line;
-//!   - a day with the same counts keeps its line byte for byte, value and price hash included,
-//!     unless the scan prices an entry the line left unpriced;
-//!   - a day with fewer tokens than stored keeps its line: its logs were partly pruned;
-//!   - a day with more tokens is replaced and priced with the current table.
+//! * Merging a fresh scan, per day and within it per source (each tool prunes its logs on its
+//!   own schedule):
+//!   - a day the scan lacks keeps its line, and a source the scan lacks keeps its entries;
+//!   - a source with the same counts keeps its entries, value included, unless the scan prices
+//!     an entry the line left unpriced;
+//!   - a source with fewer tokens than stored keeps its entries: its logs were partly pruned;
+//!   - a source with more tokens, or new to the day, takes the scan's entries, priced with the
+//!     current table.
+//!
+//!   A day where no source took the scan's entries keeps its line byte for byte, price hash
+//!   included; otherwise the line's price hash becomes the current table's.
 //! * Unchanged content is not written. A local write goes to a temporary file, then a rename.
 //! * A file that does not parse is an error and is never overwritten.
 //! * Each device writes only its own file; the cards sum every device's file.
@@ -63,33 +68,37 @@ pub enum LedgerError {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Day {
     pub date: Date,
-    /// Leading hex digits of the sha256 of the price table that priced this day.
+    /// Leading hex digits of the sha256 of the price table that last priced an entry of this day.
     pub prices: String,
     /// source -> model -> totals.
     pub usage: BTreeMap<String, BTreeMap<String, Bucket>>,
 }
 
 impl Day {
-    fn total(&self) -> u64 {
-        self.buckets().map(|(_, _, b)| b.tokens.total()).sum()
-    }
-
-    fn unpriced(&self) -> usize {
-        self.buckets().filter(|(_, _, b)| b.usd.is_none()).count()
-    }
-
-    /// Counts per (source, model), without the value.
-    fn counts(&self) -> BTreeMap<(&str, &str), (Tokens, u64)> {
-        self.buckets()
-            .map(|(s, m, b)| ((s, m), (b.tokens, b.requests)))
-            .collect()
-    }
-
     fn buckets(&self) -> impl Iterator<Item = (&str, &str, &Bucket)> {
         self.usage
             .iter()
             .flat_map(|(s, models)| models.iter().map(move |(m, b)| (s.as_str(), m.as_str(), b)))
     }
+}
+
+/// One source's entries of a day: model -> totals.
+type Models = BTreeMap<String, Bucket>;
+
+fn total(models: &Models) -> u64 {
+    models.values().map(|b| b.tokens.total()).sum()
+}
+
+fn unpriced(models: &Models) -> usize {
+    models.values().filter(|b| b.usd.is_none()).count()
+}
+
+/// Counts per model, without the value.
+fn counts(models: &Models) -> BTreeMap<&str, (Tokens, u64)> {
+    models
+        .iter()
+        .map(|(m, b)| (m.as_str(), (b.tokens, b.requests)))
+        .collect()
 }
 
 /// What `Ledger::merge` did with each day of the scan.
@@ -191,27 +200,53 @@ impl Ledger {
             for b in usage.values_mut().flat_map(|models| models.values_mut()) {
                 b.usd = b.usd.map(|v| (v * 1e6).round() / 1e6);
             }
-            let new = Day {
-                date,
-                prices: prices.clone(),
-                usage,
+            let Some(old) = self.days.get(&date) else {
+                m.added += 1;
+                let prices = prices.clone();
+                self.days.insert(
+                    date,
+                    Day {
+                        date,
+                        prices,
+                        usage,
+                    },
+                );
+                continue;
             };
-            match self.days.get(&date) {
-                None => m.added += 1,
-                Some(old) if old.counts() == new.counts() => {
-                    if new.unpriced() >= old.unpriced() {
-                        m.unchanged += 1;
+            let mut merged = old.usage.clone();
+            let (mut changed, mut kept) = (false, false);
+            for (source, models) in usage {
+                match old.usage.get(&source) {
+                    Some(stored) if counts(stored) == counts(&models) => {
+                        if unpriced(&models) >= unpriced(stored) {
+                            continue;
+                        }
+                    }
+                    Some(stored) if total(&models) < total(stored) => {
+                        kept = true;
                         continue;
                     }
-                    m.updated += 1;
+                    _ => {}
                 }
-                Some(old) if new.total() < old.total() => {
-                    m.kept += 1;
-                    continue;
-                }
-                Some(_) => m.updated += 1,
+                merged.insert(source, models);
+                changed = true;
             }
-            self.days.insert(date, new);
+            if changed {
+                m.updated += 1;
+                let prices = prices.clone();
+                self.days.insert(
+                    date,
+                    Day {
+                        date,
+                        prices,
+                        usage: merged,
+                    },
+                );
+            } else if kept {
+                m.kept += 1;
+            } else {
+                m.unchanged += 1;
+            }
         }
         m
     }

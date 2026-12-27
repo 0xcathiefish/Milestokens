@@ -7,6 +7,7 @@
 **把你在 AI 编程工具上用掉的 token，变成 GitHub 主页上的像素风动画卡片。**
 
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-supported-D97757?logo=claude&logoColor=white)](https://claude.com/claude-code)
+[![Codex](https://img.shields.io/badge/Codex-supported-0F8A73?logo=openai&logoColor=white)](https://github.com/openai/codex)
 [![Rust 1.88+](https://img.shields.io/badge/Rust-1.88%2B-000000?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 ![platform: Linux](https://img.shields.io/badge/platform-Linux-FCC624?logo=linux&logoColor=black)
 ![runtime: git only](https://img.shields.io/badge/runtime-git%20only-F05032?logo=git&logoColor=white)
@@ -60,7 +61,7 @@ milestokens workflow                # 打印画卡片的 GitHub Actions workflow
 
 ## 功能
 
-- 📊 **精确统计**：按天、按模型统计 Claude Code 的 input、output、cache read 和 cache write，去重规则与 ccusage 一致，advisor 调用也单独计入
+- 📊 **精确统计**：按天、按模型统计 Claude Code 和 Codex 的 input、output、cache read 和 cache write，去重规则与 ccusage 一致；Claude 的 advisor 调用单独计入，Codex 的 fork 会话不重复计算复制来的历史
 - 🌐 **UTC+0 日界**：所有设备用同一个日界，各设备的用量直接相加
 - 📒 **历史账本**：每台设备一个 `<设备名>.jsonl`，每行一个 UTC 日；日志被清理、机器重装后历史仍在
 - 💰 **价值锁定**：用 LiteLLM 价格表逐条请求计价，某天的数字没变，价值就不再改动
@@ -75,6 +76,7 @@ milestokens workflow                # 打印画卡片的 GitHub Actions workflow
 | `MILESTOKENS_TARGET_REPO` | 推送的仓库：`owner/repo` 走 SSH，也可以写完整的 git 地址 | `yourname/yourname` |
 | `MILESTOKENS_CURR_DEVICE` | 本机设备名，也是账本文件名；只能用字母、数字、`-` 和 `_` | `desk` |
 | `CLAUDE_CONFIG_DIR` | 可选：Claude Code 配置目录，逗号分隔多个 | `/home/me/.claude` |
+| `CODEX_HOME` | 可选：Codex 目录，逗号分隔多个 | `/home/me/.codex` |
 
 - 设备名会成为公开仓库里的文件名，别用带真名的主机名。每台设备的名字都要不同，同一台设备也别改名，否则同样的日子会被算两次。
 - 目标仓库至少要有一个提交。变量写在 shell 配置里，例如 `~/.bashrc`。
@@ -88,6 +90,7 @@ src/
 ├── lib.rs
 ├── structs.rs
 ├── claude.rs
+├── codex.rs
 ├── report.rs
 ├── pricing.rs
 ├── ledger.rs

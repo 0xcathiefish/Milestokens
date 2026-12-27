@@ -6,12 +6,14 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "kebab-case")]
 pub enum Source {
     ClaudeCode,
+    Codex,
 }
 
 impl Source {
     pub fn id(self) -> &'static str {
         match self {
             Source::ClaudeCode => "claude-code",
+            Source::Codex => "codex",
         }
     }
 }

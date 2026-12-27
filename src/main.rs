@@ -5,10 +5,7 @@ use clap::{Parser, Subcommand};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
-use milestokens::structs::Record;
-use milestokens::{
-    Checkout, ClaudeCode, DailyCard, DailyReport, Ledger, PriceCache, StatsCard, update,
-};
+use milestokens::{Checkout, DailyCard, DailyReport, Ledger, PriceCache, StatsCard, update};
 use tracing_subscriber::EnvFilter;
 
 /// This machine's ledger name.
@@ -56,12 +53,6 @@ enum Command {
     /// Print the GitHub Actions workflow that draws the cards; save it once in the target repo as
     /// .github/workflows/milestokens.yml.
     Workflow,
-}
-
-fn local_records() -> Result<Vec<Record>> {
-    let claude = ClaudeCode::discover();
-    tracing::debug!(roots = ?claude.roots(), "claude code roots");
-    Ok(claude.load()?.records)
 }
 
 fn write_card(dir: &Path, name: &str, svg: &str) -> Result<()> {
@@ -112,7 +103,7 @@ fn main() -> Result<()> {
         Command::Report => report()?,
         Command::Daily { json } => {
             let mut report = DailyReport::new();
-            report.add(&local_records()?);
+            report.add(&update::local_records()?);
             if json {
                 println!("{}", report.to_json()?);
             } else {

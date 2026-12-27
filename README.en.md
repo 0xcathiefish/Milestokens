@@ -7,6 +7,7 @@
 **Turn the tokens you burn in AI coding tools into pixel-art animated cards for your GitHub profile.**
 
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-supported-D97757?logo=claude&logoColor=white)](https://claude.com/claude-code)
+[![Codex](https://img.shields.io/badge/Codex-supported-0F8A73?logo=openai&logoColor=white)](https://github.com/openai/codex)
 [![Rust 1.88+](https://img.shields.io/badge/Rust-1.88%2B-000000?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 ![platform: Linux](https://img.shields.io/badge/platform-Linux-FCC624?logo=linux&logoColor=black)
 ![runtime: git only](https://img.shields.io/badge/runtime-git%20only-F05032?logo=git&logoColor=white)
@@ -60,7 +61,7 @@ milestokens workflow                # print the GitHub Actions workflow that dra
 
 ## Features
 
-- 📊 **Exact counts**: Claude Code input, output, cache read and cache write tokens per day and per model, deduplicated by ccusage's rules, with advisor calls counted under their own model
+- 📊 **Exact counts**: Claude Code and Codex input, output, cache read and cache write tokens per day and per model, deduplicated by ccusage's rules; Claude advisor calls count under their own model, and Codex forks don't count the history they copy
 - 🌐 **UTC+0 days**: every device cuts days at the same moment, so their usage adds up directly
 - 📒 **History ledger**: one `<device>.jsonl` per device, one UTC day per line; the history survives log cleanup and reinstalls
 - 💰 **Locked value**: each request is priced with the LiteLLM price table, and a day's value stays fixed once its counts stop changing
@@ -75,6 +76,7 @@ milestokens workflow                # print the GitHub Actions workflow that dra
 | `MILESTOKENS_TARGET_REPO` | The repo to push to: `owner/repo` goes over SSH, or give any git URL | `yourname/yourname` |
 | `MILESTOKENS_CURR_DEVICE` | This machine's name, which is also its ledger's file name; letters, digits, `-` and `_` only | `desk` |
 | `CLAUDE_CONFIG_DIR` | Optional: Claude Code config directories, comma-separated | `/home/me/.claude` |
+| `CODEX_HOME` | Optional: Codex directories, comma-separated | `/home/me/.codex` |
 
 - The device name becomes a file name in a public repo, so don't use a hostname with your real name in it. Give every device a different name, and don't rename a device, or the same days get counted twice.
 - The target repo needs at least one commit. Set the variables in your shell config, such as `~/.bashrc`.
@@ -88,6 +90,7 @@ src/
 ├── lib.rs
 ├── structs.rs
 ├── claude.rs
+├── codex.rs
 ├── report.rs
 ├── pricing.rs
 ├── ledger.rs
